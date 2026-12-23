@@ -29,7 +29,8 @@ export type StripeWebhookVariables = {
  * @returns A Hono middleware handler.
  *
  * @throws {Error} If the webhook secret does not match the expected `whsec_` format.
- * @throws {HTTPException} `400` if the `stripe-signature` header is missing or signature verification fails.
+ * @throws {HTTPException} `400` if the `stripe-signature` header is missing, signature verification fails,
+ *   or the payload cannot be turned into a snapshot event (e.g. a thin event notification).
  *
  * @example
  * ```ts
@@ -74,8 +75,14 @@ export function stripeWebhookMiddleware(
 
 			c.set("event", event);
 		} catch (cause) {
+			// Anything other than a signature error means Stripe could not turn the
+			// payload into a snapshot event, e.g. because it is a thin event
+			// notification or not JSON at all.
 			throw new HTTPException(400, {
-				message: "Stripe webhook signature verification failed",
+				message:
+					cause instanceof Stripe.errors.StripeSignatureVerificationError
+						? "Stripe webhook signature verification failed"
+						: "Stripe webhook event could not be constructed",
 				cause,
 			});
 		}
