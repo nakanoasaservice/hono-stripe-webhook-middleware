@@ -8,7 +8,7 @@ import Stripe from "stripe";
  * @example
  * ```ts
  * import { Hono } from "hono";
- * import { type StripeWebhookVariables } from "hono-stripe-webhook-middleware";
+ * import { type StripeWebhookVariables } from "@nakanoaas/hono-stripe-webhook-middleware";
  *
  * const app = new Hono<{ Variables: StripeWebhookVariables }>();
  * ```
@@ -22,9 +22,10 @@ export type StripeWebhookVariables = {
  * Hono middleware that verifies incoming Stripe webhook signatures and
  * makes the parsed event available via `c.get("event")`.
  *
- * @param args - The webhook secret (starting with `whsec_`) and an optional
- *   {@link Stripe.WebhookSignatureVerificationOptions} object, matching the
- *   trailing parameters of `Stripe.webhooks.constructEventAsync`.
+ * @param args - The webhook secret (starting with `whsec_`), optionally
+ *   followed by `tolerance`, `cryptoProvider` and `receivedAt`. These are the
+ *   trailing parameters of `Stripe.webhooks.constructEventAsync` and are
+ *   forwarded to it as-is.
  * @returns A Hono middleware handler.
  *
  * @throws {Error} If the webhook secret does not match the expected `whsec_` format.
@@ -34,7 +35,7 @@ export type StripeWebhookVariables = {
  * ```ts
  * import { Hono } from "hono";
  * import { env } from "cloudflare:workers";
- * import { stripeWebhookMiddleware, type StripeWebhookVariables } from "hono-stripe-webhook-middleware";
+ * import { stripeWebhookMiddleware, type StripeWebhookVariables } from "@nakanoaas/hono-stripe-webhook-middleware";
  *
  * const app = new Hono<{ Variables: StripeWebhookVariables }>();
  *
