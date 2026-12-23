@@ -8,7 +8,7 @@ import Stripe from "stripe";
  * @example
  * ```ts
  * import { Hono } from "hono";
- * import { type StripeWebhookVariables } from "hono-stripe-webhook-middleware";
+ * import { type StripeWebhookVariables } from "@nakanoaas/hono-stripe-webhook-middleware";
  *
  * const app = new Hono<{ Variables: StripeWebhookVariables }>();
  * ```
@@ -22,19 +22,21 @@ export type StripeWebhookVariables = {
  * Hono middleware that verifies incoming Stripe webhook signatures and
  * makes the parsed event available via `c.get("event")`.
  *
- * @param args - The webhook secret (starting with `whsec_`) and an optional
- *   {@link Stripe.WebhookSignatureVerificationOptions} object, matching the
- *   trailing parameters of `Stripe.webhooks.constructEventAsync`.
+ * @param args - The webhook secret (starting with `whsec_`), optionally
+ *   followed by `tolerance`, `cryptoProvider` and `receivedAt`. These are the
+ *   trailing parameters of `Stripe.webhooks.constructEventAsync` and are
+ *   forwarded to it as-is.
  * @returns A Hono middleware handler.
  *
  * @throws {Error} If the webhook secret does not match the expected `whsec_` format.
- * @throws {HTTPException} `400` if the `stripe-signature` header is missing or signature verification fails.
+ * @throws {HTTPException} `400` if the `stripe-signature` header is missing, signature verification fails,
+ *   or the payload cannot be turned into a snapshot event (e.g. a thin event notification).
  *
  * @example
  * ```ts
  * import { Hono } from "hono";
  * import { env } from "cloudflare:workers";
- * import { stripeWebhookMiddleware, type StripeWebhookVariables } from "hono-stripe-webhook-middleware";
+ * import { stripeWebhookMiddleware, type StripeWebhookVariables } from "@nakanoaas/hono-stripe-webhook-middleware";
  *
  * const app = new Hono<{ Variables: StripeWebhookVariables }>();
  *
@@ -73,8 +75,14 @@ export function stripeWebhookMiddleware(
 
 			c.set("event", event);
 		} catch (cause) {
+			// Anything other than a signature error means Stripe could not turn the
+			// payload into a snapshot event, e.g. because it is a thin event
+			// notification or not JSON at all.
 			throw new HTTPException(400, {
-				message: "Stripe webhook signature verification failed",
+				message:
+					cause instanceof Stripe.errors.StripeSignatureVerificationError
+						? "Stripe webhook signature verification failed"
+						: "Stripe webhook event could not be constructed",
 				cause,
 			});
 		}

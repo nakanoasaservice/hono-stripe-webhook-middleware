@@ -156,7 +156,15 @@ app.post("/webhook", (c) => {
 
 ## Debugging
 
-When signature verification fails, the middleware throws an `HTTPException` with a `400` status. The original error from Stripe is attached as `cause`, so you can inspect it in your error handler:
+When a request is rejected, the middleware throws an `HTTPException` with a `400` status and one of these messages:
+
+| Message                                         | Meaning                                                                                              |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `Missing stripe-signature header`               | The request has no `stripe-signature` header.                                                        |
+| `Stripe webhook signature verification failed`  | The signature is invalid or its timestamp is outside the tolerance.                                  |
+| `Stripe webhook event could not be constructed` | The payload is not a snapshot event (see [Snapshot events only](#snapshot-events-only)) or not JSON. |
+
+The original error from Stripe is attached as `cause`, so you can inspect it in your error handler:
 
 ```ts
 import { HTTPException } from "hono/http-exception";
@@ -169,6 +177,12 @@ app.onError((error, c) => {
 	// ...
 });
 ```
+
+## Snapshot events only
+
+The middleware builds the event with `constructEventAsync`, which only accepts [snapshot events](https://docs.stripe.com/event-destinations#snapshot-payload). [Thin event notifications](https://docs.stripe.com/event-destinations#thin-payload) are rejected with a `400`, because parsing them requires a `Stripe` client instance (`stripe.parseEventNotificationAsync`).
+
+If you need to receive thin events, verify them yourself with that method, or use [hono-stripe-webhook-middleware-lite](https://github.com/nakanoasaservice/hono-stripe-webhook-middleware-lite), which only verifies the signature and leaves parsing to you.
 
 ## API
 
